@@ -1,5 +1,6 @@
 // Calcoli sul programma: settimana, giorno, serie di giorni, record, premi.
 import { PROGRAMMA, SETTIMANE, ESERCIZI } from './dati.js';
+import { premiCampo } from './campo-motore.js';
 import { giorniTra, giornoSett, piuGiorni } from './tempo.js';
 
 export function giornoDi(d, k) {
@@ -12,7 +13,7 @@ export function esito(d, k, oggi) {
   const g = giornoDi(d, k);
   if (d.riposi[k]) return 'riposo';
   if (!g.seduta) return 'ok';
-  if (fatta(d, k)) return 'ok';
+  if (fatta(d, k) || d.campo?.sedute.some(s => s.data === k && s.sostituisce)) return 'ok'; // il campo al posto della seduta vale
   return k === oggi ? 'attesa' : 'perso';
 }
 const periodi = (d, oggi) => [...d.cicli, ...(d.inizio ? [{ inizio: d.inizio, fine: piuGiorni(d.inizio, SETTIMANE * 7 - 1) }] : [])].map(c => ({ inizio: c.inizio, fine: c.fine < oggi ? c.fine : oggi })).filter(c => c.inizio <= c.fine);
@@ -40,7 +41,7 @@ export function record(d) {
 }
 export function nuoviPremi(d, oggi) {
   const s = serieGiorni(d, oggi), v = d.viste.filter(x => ESERCIZI[x]).length, c = d.sedute.filter(x => x.completa);
-  const ok = { prima: c.length > 0, test: d.test.length > 0, g7: s.totale >= 7, g28: s.totale >= 28, g56: s.totale >= 56, riposo: Object.keys(d.riposi).length > 0, recupero: c.some(x => x.saltate === 0), tecnica: v >= 10, maestro: v >= Object.keys(ESERCIZI).length };
+  const ok = { prima: c.length > 0, test: d.test.length > 0, g7: s.totale >= 7, g28: s.totale >= 28, g56: s.totale >= 56, riposo: Object.keys(d.riposi).length > 0, recupero: c.some(x => x.saltate === 0), tecnica: v >= 10, maestro: v >= Object.keys(ESERCIZI).length, ...premiCampo(d) };
   const nuovi = Object.keys(ok).filter(k => ok[k] && !d.premi[k]); for (const k of nuovi) d.premi[k] = oggi; return nuovi;
 }
 // Ultime ripetizioni fatte nella stessa versione dell'esercizio.

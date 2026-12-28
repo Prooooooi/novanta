@@ -34,7 +34,7 @@ export function risolvi(p) {
   let R0 = { f: [1, 0, 0], u: [0, 1, 0], r: [0, 0, 1] };
   R0 = torsione(R0, p.yaw || 0); R0 = rollio(R0, p.roll || 0); R0 = beccheggio(R0, p.t || 0);
   let R1 = beccheggio(R0, p.curva || 0); R1 = torsione(R1, p.giro || 0);
-  const RT = beccheggio(R1, p.capo || 0);
+  const RT = beccheggio(p.gira ? torsione(R1, p.gira) : R1, p.capo || 0); // gira = testa verso destra
   const j = { P: p.p, R0, R1, scarto: 0 };
   j.V = v.piu(p.p, v.per(R0.u, M.vita));
   j.N = v.piu(j.V, v.per(R1.u, M.torace));
@@ -45,9 +45,9 @@ export function risolvi(p) {
     // gamba
     const g = p['g' + l]; let gin, cav, fw, su;
     if (g.fk) {
-      const [h, k, ab = 0, pf = 0] = g.fk, dir = (a) => { const q = beccheggio(R0, -a); return v.uno(v.piu(v.per(q.u, -Math.cos(ab * RAD)), v.per(R0.r, s * Math.sin(ab * RAD)))); };
+      const [h, k, ab = 0, pf = 0, fuori = 0] = g.fk, dir = (a) => { const q = beccheggio(R0, -a); return v.uno(v.piu(v.per(q.u, -Math.cos(ab * RAD)), v.per(R0.r, s * Math.sin(ab * RAD)))); };
       gin = v.piu(anca, v.per(dir(h), M.coscia)); const ds = dir(h - k); cav = v.piu(gin, v.per(ds, M.tibia));
-      const q = beccheggio(R0, -(h - k) + pf); fw = q.f; su = q.u;
+      const q = beccheggio(R0, -(h - k) + pf); su = q.u; fw = fuori ? v.uno(mix(q.f, Math.cos(fuori * RAD), R0.r, s * Math.sin(fuori * RAD))) : q.f;
     } else {
       if (g.b) {
         const c = Math.cos((g.a || 0) * RAD), n = Math.sin((g.a || 0) * RAD), y = (g.yaw || 0) * s * RAD;
@@ -152,11 +152,11 @@ function zoneMuscoli(j, l) {
   return out;
 }
 
-function pezziCorpo(j, muscoli) {
+function pezziCorpo(j, muscoli, chiaro = 'd') {
   const o = [], add = (z, f) => o.push({ z, f });
   const cap = (a, b, ra, rb, c, extra = 0, zpt) => o.push({ pt: [a, b], extra, zpt, f: (ctx, P, k) => capsula(ctx, P[0], P[1], ra * k, rb * k, c) });
   for (const l of ['d', 's']) {
-    const L = l === 's' ? 'L' : '';
+    const L = l === chiaro ? '' : 'L';
     const A = j['anca' + l], G = j['gin' + l], C = j['cav' + l];
     cap(A, G, .082, .055, COL['pelle' + L]);
     cap(A, v.medio(A, G, .52), .09, .078, COL['short' + L], .004, [A, G]);
@@ -185,6 +185,14 @@ function pezziCorpo(j, muscoli) {
   return o;
 }
 
+// Pallone originale: cinque macchie che girano con il rotolamento.
+export function pallone(ctx, x, y, r, rot = 0) {
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#F3F7FC'; ctx.fill(); ctx.clip(); ctx.fillStyle = '#14233C';
+  ctx.beginPath(); ctx.arc(x + Math.cos(rot) * r * .18, y + Math.sin(rot) * r * .18, r * .3, 0, 7); ctx.fill();
+  for (let i = 0; i < 5; i++) { const g = rot + i * 1.2566; ctx.beginPath(); ctx.arc(x + Math.cos(g) * r * .95, y + Math.sin(g) * r * .95, r * .26, 0, 7); ctx.fill(); }
+  ctx.restore(); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = '#080D18'; ctx.lineWidth = Math.max(1, r * .08); ctx.stroke();
+}
+
 function pezziAttrezzi(lista) {
   const o = [];
   for (const a of lista) {
@@ -200,14 +208,15 @@ function pezziAttrezzi(lista) {
           ctx.fillStyle = tinta; ctx.beginPath(); q.forEach((p, n) => n ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill();
           ctx.fillStyle = i === 1 ? 'rgba(255,255,255,.12)' : i === 0 ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.06)'; ctx.fill();
         } } });
-    } else if (a.tipo === 'palla') o.push({ pt: [a.c], extra: .04, f: (ctx, P, k) => capsula(ctx, P[0], P[0], a.r * k, a.r * k, COL[a.col || 'peso']) });
+    } else if (a.tipo === 'pallone') o.push({ pt: [a.c], extra: a.extra || 0, f: (ctx, P, k) => pallone(ctx, P[0][0], P[0][1], .11 * k, a.rot || 0) });
+    else if (a.tipo === 'palla') o.push({ pt: [a.c], extra: .04, f: (ctx, P, k) => capsula(ctx, P[0], P[0], a.r * k, a.r * k, COL[a.col || 'peso']) });
   }
   return o;
 }
 
 // Disegna una scena. inq = {x,y,w,h} in metri proiettati; area = rettangolo in pixel.
 export function disegna(ctx, area, j, attrezzi, opz) {
-  const { gradi, inq, muscoli, forza = .9, suolo = 0, alfa = 1, sbagliato } = opz;
+  const { gradi, inq, muscoli, forza = .9, suolo = 0, alfa = 1, sbagliato, chiaro } = opz;
   const k = Math.min(area.w / inq.w, area.h / inq.h), ox = area.x + area.w / 2 - (inq.x + inq.w / 2) * k, oy = area.y + area.h / 2 - (inq.y + inq.h / 2) * k;
   const cam = camera(gradi), pr = a => { const q = cam(a); return [q[0] * k + ox, q[1] * k + oy, q[2]]; };
   ctx.save(); ctx.beginPath(); ctx.rect(area.x, area.y, area.w, area.h); ctx.clip();
@@ -222,7 +231,7 @@ export function disegna(ctx, area, j, attrezzi, opz) {
   ctx.fillStyle = 'rgba(2,6,14,.45)'; ctx.beginPath(); ctx.ellipse((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, (Math.max(...xs) - Math.min(...xs)) / 2 + .16 * k, (Math.max(...ys) - Math.min(...ys)) / 2 + .05 * k, 0, 0, 7); ctx.fill();
   ctx.globalAlpha = alfa;
   const fondo = cam(j.P)[2] + .4, visibili = attrezzi.filter(a => a.col !== 'muro' || cam(a.c)[2] < fondo); // il muro non copre mai l'atleta
-  const tutti = [...pezziAttrezzi(visibili), ...pezziCorpo(j, muscoli)];
+  const tutti = [...pezziAttrezzi(visibili), ...pezziCorpo(j, muscoli, chiaro)];
   const su = v.meno(cam(v.piu(j.T, v.uno(v.meno(j.T, j.N)))), cam(j.T));
   for (const q of tutti) { q.P = q.pt.map(pr); const zz = q.zpt ? q.zpt.map(pr) : q.P; q.z = zz.reduce((t, a) => t + a[2], 0) / zz.length + (q.extra || 0); if (q.testa) q.P.su = su; }
   tutti.sort((a, b) => a.z - b.z);
@@ -230,5 +239,5 @@ export function disegna(ctx, area, j, attrezzi, opz) {
   else for (const q of tutti) if (!q.mus) q.f(ctx, q.P, k, forza, pr);
   ctx.globalAlpha = 1;
   if (sbagliato) { ctx.strokeStyle = '#FFB020'; ctx.lineWidth = 5; const s = 13, x = area.x + area.w - 34, y = area.y + 34; ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); }
-  ctx.restore();
+  ctx.restore(); return pr;
 }

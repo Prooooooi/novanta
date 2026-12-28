@@ -8,6 +8,7 @@ import { dipingi, picco } from './palco.js';
 import { opz, sblocca } from './voce.js';
 import { apriSpiegazione } from './spiegazione.js';
 import { apriAllenamento } from './allenamento.js';
+import { creaCampo } from './campo.js';
 import { h, $, ico, foglio, conferma, avviso, passoN, attivaContatori } from './util.js';
 
 const app = $('#app'); let d = A.carica(), scheda = 'oggi', scelta = null, oggi = chiave(), inGara = false;
@@ -18,11 +19,15 @@ const premia = () => { const n = nuoviPremi(d, oggi); salva(); return n; };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const uTesto = (r, u) => u === 's' ? `${r} s` : u === 'cm' ? `${r} cm` : u === 'm' ? `${r} m` : `${r}`;
 
+const premiHtml = n => n.length ? `<ul class="premi">${n.map(k => PREMI.find(p => p.id === k)).map(p => `<li class="si">${ico('premio')}<div><b>${p.nome}</b><small>${p.testo}</small></div></li>`).join('')}</ul>` : '';
+const campo = creaCampo({ d: () => d, oggi: () => oggi, adesso: () => chiave(), salva, disegna: () => disegna(), uid, note: () => apriNote(), premiHtml, vista: es => vistaSpiegazione(es), voce: () => applicaOpz(), voceCambiata: () => { d.opz.voce = opz.voce; salva(); },
+  testata: (t, s) => `<header class="testata"><div><h1>${t}</h1><p>${s}</p></div>${ingr()}</header>`, inizio: () => { inGara = true; aggiornaBanner(); }, fine: () => { inGara = false; giornata(); const n = premia(); disegna(); aggiornaBanner(); return n; } });
+
 /* ---------- la settimana come linea di campo ---------- */
 function linea(k) {
   const g = giornoSett(k), lun = piuGiorni(k, -g), X = i => 24 + i * 50.5, y = 40; let s = '';
   for (let i = 0; i < 7; i++) {
-    const q = piuGiorni(lun, i), p = giornoDi(d, q), e = q <= k && p.stato === 'attivo' ? esito(d, q, k) : '', x = X(i), si = i < g && e === 'ok' || i === g && !!fatta(d, q);
+    const q = piuGiorni(lun, i), p = giornoDi(d, q), e = q <= k && p.stato === 'attivo' ? esito(d, q, k) : '', x = X(i), si = i < g && e === 'ok' || i === g && (!!fatta(d, q) || esito(d, q, k) === 'ok');
     s += `<text x="${x}" y="78" class="${i === g ? 'ora' : ''}">${GIORNI_CORTI[i]}</text><text x="${x}" y="94" class="sotto">${p.calcio ? (p.calcio === 'Partita' ? 'Partita' : 'Calcio') : `Seduta ${PROGRAMMA[i].seduta}`}</text>`;
     if (i !== g) s += e === 'riposo' ? `<circle cx="${x}" cy="${y}" r="8" class="nodo riposo"/><path d="M${x - 3.5} ${y}h7" class="segno"/>` : e === 'perso' ? `<circle cx="${x}" cy="${y}" r="8" class="nodo"/>` : `<circle cx="${x}" cy="${y}" r="8" class="nodo ${si ? 'si' : ''}"/>${si ? `<path d="M${x - 3.6} ${y + .3}l2.600 2.600 4.600-5" class="segno scuro"/>` : ''}`;
   }
@@ -50,6 +55,7 @@ function vOggi() {
   const G = giornoDi(d, oggi), rip = d.riposi[oggi], f = fatta(d, oggi), corso = d.corso, sg = serieGiorni(d, oggi); let c = '';
   if (corso && corso.data !== oggi) c = `<section class="blocco"><p class="occhiello">Seduta di ${h(lunga(corso.data))}</p><h2 class="maxi">Lasciata a metà</h2><p class="testo">Hai registrato ${corso.fatte.length} serie. Vuoi tenerle nello storico?</p><div class="pila"><button class="bott primo" data-a="vecchia-si">Salva quello che ho fatto</button><button class="bott" data-a="vecchia-no">Elimina</button></div></section>`;
   else if (rip) c = `<section class="blocco"><p class="occhiello">Oggi riposo</p><h2 class="maxi">${rip === 'febbre' || rip === 'malattia' ? 'Pensa a guarire' : 'Recupera bene'}</h2>${rip === 'febbre' || rip === 'malattia' ? `<p class="allerta">${ico('avviso')}<span>Non allenarti e avvisa il medico.</span></p>` : rip === 'dolore' ? `<p class="allerta">${ico('avviso')}<span>Se il dolore resta, parlane con un adulto e con il medico.</span></p>` : ''}<p class="testo">Il riposo fa parte del programma: la tua serie di giorni continua.</p><button class="bott" data-a="annulla-riposo">Annulla il riposo</button></section>`;
+  else if (campo.perOggi()) c = campo.perOggi();
   else if (G.stato === 'prima') c = `<section class="blocco"><p class="occhiello">Si comincia</p><h2 class="maxi">${h(lunga(d.inizio))}</h2><p class="testo">${giorniTra(oggi, d.inizio) === 1 ? 'Manca un giorno.' : `Mancano ${giorniTra(oggi, d.inizio)} giorni.`} Intanto guarda le spiegazioni degli esercizi e controlla la macchina.</p><button class="bott primo" data-a="vai-scheda">Guarda la scheda</button></section>`;
   else if (G.stato === 'finito') c = riepilogo(G);
   else if (corso) { const S = SEDUTE[corso.seduta]; c = `<section class="blocco"><p class="occhiello">In corso, serie registrate: ${corso.fatte.length}</p><h2 class="maxi">${S.nome}</h2><p class="testo">${S.titolo}. Riparti da dove eri rimasto.</p><button class="bott primo" data-a="riprendi">Riprendi allenamento</button></section>`; }
@@ -115,6 +121,7 @@ function vProgressi() {
   return `<header class="testata"><div><h1>Progressi</h1><p>Solo dati veri, solo tuoi</p></div>${ingr()}</header>
   <dl class="numeri largo"><div><dt>Giorni di fila</dt><dd>${sg.ora}</dd></div><div><dt>Record di giorni</dt><dd>${sg.migliore}</dd></div><div><dt>Sedute</dt><dd>${d.sedute.length}</dd></div></dl>
   <h2 class="sez">Test</h2>${G.length ? `<div class="grafici">${G.join('')}</div><button class="bott" data-a="test" data-tipo="${T.some(t => t.tipo === 'iniziale') ? 'finale' : 'iniziale'}">Nuovo test</button><div class="elenco">${T.reverse().map(t => `<button data-a="apri-test" data-id="${t.id}"><b>Test ${t.tipo}</b><span>${corta(t.data)}</span></button>`).join('')}</div>` : `<div class="invito"><p class="testo">Fai il primo test: ti serve come punto di partenza per vedere quanto migliori.</p><button class="bott primo" data-a="test" data-tipo="iniziale">Fai il primo test</button></div>`}
+  ${campo.progressi()}
   <h2 class="sez">Record personali</h2>${R.length ? `<table class="tab"><tbody>${R.map(r => `<tr><th>${h(r.nome)}<br><small>${corta(r.data)}</small></th><td class="grosso">${uTesto(r.r, r.u)}</td></tr>`).join('')}</tbody></table>` : '<p class="testo">I record arrivano con la prima seduta o con il primo test.</p>'}
   <h2 class="sez">Storico</h2>${st.length ? `<div class="elenco">${st.map(s => `<button data-a="apri-seduta" data-id="${s.id}"><b>${SEDUTE[s.seduta].nome}</b><span>${corta(s.data)}, ${s.serie.length} serie</span></button>`).join('')}</div>` : '<p class="testo">Qui trovi le sedute salvate. Puoi correggerle quando vuoi.</p>'}
   <h2 class="sez">Premi</h2><ul class="premi">${PREMI.map(p => `<li class="${d.premi[p.id] ? 'si' : ''}">${ico('premio')}<div><b>${p.nome}</b><small>${p.testo}</small></div>${d.premi[p.id] ? `<span>${corta(d.premi[p.id])}</span>` : ''}</li>`).join('')}</ul>`;
@@ -227,21 +234,24 @@ function ricomincia() {
 }
 
 /* ---------- disegno e comandi ---------- */
-const VISTE = { oggi: vOggi, scheda: vScheda, pasti: vPasti, progressi: vProgressi };
+const VISTE = { oggi: vOggi, scheda: vScheda, campo: () => campo.vista(), pasti: vPasti, progressi: vProgressi };
 function miniature() { const o = new IntersectionObserver(v => { for (const x of v) if (x.isIntersecting) { const id = x.target.dataset.mini; dipingi(x.target, id, picco(id)); o.unobserve(x.target); } }); app.querySelectorAll('[data-mini]').forEach(c => o.observe(c)); }
 function disegna(su) {
   const pronto = d.pronto, nav = $('#nav'); nav.hidden = !pronto;
+  const aperti = !su && [...app.querySelectorAll('details')].map(x => x.open), alto = scrollY;
   app.innerHTML = pronto ? VISTE[scheda]() : iPhone && !daHome && !continua ? vSafari() : vAvvio();
   app.dataset.vista = pronto ? scheda : 'avvio'; nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.v === scheda ? 'page' : 'false'));
-  miniature(); if (su) { scrollTo(0, 0); app.classList.remove('entra'); void app.offsetWidth; app.classList.add('entra'); }
+  if (aperti && scheda === 'campo') { app.querySelectorAll('details').forEach((x, i, l) => { if (l.length === aperti.length) x.open = aperti[i]; }); scrollTo(0, alto); }
+  miniature(); if (pronto && scheda === 'campo') campo.dopoDisegno(app); if (su) { scrollTo(0, 0); app.classList.remove('entra'); void app.offsetWidth; app.classList.add('entra'); }
 }
 const vai = v => { scheda = v; disegna(true); };
-$('#nav').innerHTML = [['oggi', 'Oggi'], ['scheda', 'Scheda'], ['pasti', 'Pasti'], ['progressi', 'Progressi']].map(([k, n]) => `<button data-v="${k}">${ico(k)}<span>${n}</span></button>`).join('');
+$('#nav').innerHTML = [['oggi', 'Oggi'], ['scheda', 'Scheda'], ['campo', 'Campo'], ['pasti', 'Pasti'], ['progressi', 'Progressi']].map(([k, n]) => `<button data-v="${k}">${ico(k)}<span>${n}</span></button>`).join('');
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) { giornata(); vai(b.dataset.v); } });
 app.addEventListener('submit', e => { e.preventDefault(); const f = new FormData(e.target), i = f.get('inizio'); if (!dataValida(i)) { avviso('Scegli la data di inizio.'); return; } d.inizio = i; for (const k in d.orari) d.orari[k] = f.get(k) || ''; d.note = f.get('note') || ''; d.pronto = true; salva(); navigator.storage?.persist?.().catch(() => {}); vai('oggi'); });
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, id = b.dataset.id;
   if (giornata()) { disegna(true); return; } // è passata la mezzanotte: prima si aggiorna la schermata
+  if (a.startsWith('campo-')) { campo.azione(a, b); return; }
   ({
     impostazioni, note: apriNote, riposo: apriRiposo, inizia: apriAvvio, ricomincia, continua: () => { continua = true; disegna(true); }, importa: importaFile,
     'vai-scheda': () => vai('scheda'), 'vai-pasti': () => vai('pasti'), 'vai-progressi': () => vai('progressi'),
@@ -251,6 +261,7 @@ app.addEventListener('click', async e => {
     pasto: () => { const g = d.pasti[oggi] ||= {}, x = g[id] || { sc: 0 }; g[id] = { sc: x.sc || 0, ok: !x.ok }; salva(); disegna(); $(`.casella[data-id=${id}]`)?.focus({ preventScroll: true }); }, cambia: () => cambiaPasto(id)
   })[a]?.();
 });
+app.addEventListener('change', e => campo.interruttore(e)); attivaContatori(app, (k, v) => campo.contatore(k, v));
 // Cambio di giorno: a mezzanotte, al ritorno nell'app e prima di ogni azione
 function giornata() { const k = chiave(); if (k === oggi) return false; oggi = k; if (d.pronto) premia(); return true; }
 const controlla = () => { if (!inGara && !$('dialog[open]') && giornata()) disegna(true); };

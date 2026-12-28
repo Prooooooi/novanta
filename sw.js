@@ -1,7 +1,7 @@
 // Cambia VERSIONE a ogni pubblicazione: è ciò che fa comparire "Aggiornamento pronto".
-const VERSIONE = '1.0.0', CACHE = 'novanta-' + VERSIONE, CLIP = 'novanta-clip';
+const VERSIONE = '1.1.0', CACHE = 'novanta-' + VERSIONE, CLIP = 'novanta-clip';
 const FILE = ['./', 'index.html', 'manifest.webmanifest', 'css/stile.css', 'font/barlow-condensed-600.woff2', 'font/barlow-condensed-700.woff2', 'icone/icona-180.png', 'icone/icona-192.png', 'icone/icona-512.png',
-  ...['app', 'allenamento', 'animazioni', 'archivio', 'dati', 'figura', 'motore', 'palco', 'programma', 'spiegazione', 'tempo', 'util', 'voce'].map(x => `js/${x}.js`)];
+  ...['app', 'allenamento', 'animazioni', 'archivio', 'campo', 'campo-dati', 'campo-gara', 'campo-motore', 'campo-schema', 'campo-tecnica', 'campo-video', 'dati', 'figura', 'motore', 'palco', 'programma', 'spiegazione', 'tempo', 'util', 'voce'].map(x => `js/${x}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('novanta-') && x !== CACHE && x !== CLIP).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'attiva') self.skipWaiting(); });

@@ -1,14 +1,17 @@
 // Dati salvati solo su questo telefono, con versione, migrazione e backup.
 import { dataValida, oraValida } from './tempo.js';
-export const VERSIONE = 2, CHIAVE = 'novanta';
+import { ESERCIZI_CAMPO, TEMI } from './campo-dati.js';
+import { CampoMotore } from './campo-motore.js';
+export const VERSIONE = 3, CHIAVE = 'novanta';
 export const vuoto = () => ({
   v: VERSIONE, pronto: false, inizio: null, cicli: [],
   orari: { lun: '', mer: '', ven: '', ritrovo: '', sveglia: '', letto: '' }, note: '',
   opz: { suoni: true, voce: true, recupero: 'scheda', spiegazioni: true, modo: 'video' },
-  sedute: [], riposi: {}, pasti: {}, test: [], viste: [], premi: {}, corso: null
+  sedute: [], riposi: {}, pasti: {}, test: [], viste: [], premi: {}, corso: null, campo: campoVuoto()
 });
+export const campoVuoto = () => ({ opz: { piede: 'entrambi', minuti: 60, porta: true, muro: true, cin: 20, recinzione: false, debole: null, temi: [] }, sedute: [], livelli: {}, giorni: {}, botta: null, corso: null });
 // Da ogni versione alla successiva. La versione 1 teneva suoni e voce fuori da "opz".
-const MIGRA = { 1: d => { const { suoni, voce, ...altro } = d; return { ...altro, v: 2, opz: { ...(d.opz || {}), ...(typeof suoni === 'boolean' && { suoni }), ...(typeof voce === 'boolean' && { voce }) } }; } };
+const MIGRA = { 1: d => { const { suoni, voce, ...altro } = d; return { ...altro, v: 2, opz: { ...(d.opz || {}), ...(typeof suoni === 'boolean' && { suoni }), ...(typeof voce === 'boolean' && { voce }) } }; }, 2: d => ({ ...d, v: 3, campo: undefined }) }; // la 3 aggiunge il campo
 
 const testo = (x, n = 80) => typeof x === 'string' ? x.slice(0, n) : '', num = (x, a, b, f = 0) => Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : f;
 const ogg = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, lista = x => Array.isArray(x) ? x : [], ID = /^[\w-]{1,40}$/;
@@ -35,7 +38,18 @@ export function pulisci(d) {
   b.viste = [...new Set(lista(d.viste).filter(x => ID.test(x)))];
   for (const [k, x] of Object.entries(ogg(d.premi))) if (ID.test(k) && dataValida(x)) b.premi[k] = x;
   const c = ogg(d.corso); if (['A', 'B', 'C', 'M'].includes(c.seduta) && dataValida(c.data || '') && Number.isInteger(c.i) && c.i >= 0 && Array.isArray(c.fatte)) b.corso = c;
-  return b;
+  b.campo = pulisciCampo(d.campo); return b;
+}
+const uno = (x, l, f = null) => l.includes(x) ? x : f;
+function pulisciCampo(c) {
+  const b = campoVuoto(); c = ogg(c); const o = ogg(c.opz);
+  b.opz.piede = uno(o.piede, ['entrambi', 'destro', 'sinistro'], 'entrambi'); b.opz.minuti = uno(o.minuti, [30, 45, 60, 90], 60); b.opz.debole = uno(o.debole, ['destro', 'sinistro']); b.opz.cin = Math.round(num(o.cin, 0, 20, 20));
+  for (const k of ['porta', 'muro', 'recinzione']) if (typeof o[k] === 'boolean') b.opz[k] = o[k]; b.opz.temi = [...new Set(lista(o.temi).filter(x => TEMI.some(t => t[0] === x)))];
+  b.sedute = lista(c.sedute).filter(s => dataValida(ogg(s).data || '')).map(s => ({ id: ID.test(s.id) ? s.id : 'c' + Math.random().toString(36).slice(2, 10), data: s.data, nome: testo(s.nome, 40) || 'Campo', chiave: ID.test(s.chiave) ? s.chiave : 'libera', giorno: uno(s.giorno, ['normale', 'saltato', 'vacanza', 'vigilia', 'stanche'], 'normale'), sostituisce: uno(s.sostituisce, ['A', 'B', 'C']), insieme: s.insieme === true, durata: num(s.durata, 0, 86400), completa: s.completa === true, dolore: s.dolore === true, tiri: num(s.tiri, 0, 40), forti: num(s.forti, 0, 40),
+    righe: lista(s.righe).filter(r => Object.hasOwn(ESERCIZI_CAMPO, ogg(r).es)).map(r => { const n = num(r.n, 0, 999); return { es: r.es, p: uno(r.p, ['d', 's', 'a']), et: r.et ? testo(r.et, 20) : null, n, u: r.u === 's' ? 's' : 'rip', ok: Number.isFinite(r.ok) ? num(r.ok, 0, n) : null, t: Number.isFinite(r.t) ? num(r.t, 0, 600) : null, tocchi: Number.isFinite(r.tocchi) ? num(r.tocchi, 0, 99) : null, gamba: uno(r.gamba, ['si', 'avolte', 'no']), lv: num(r.lv, 0, 5) | 0 }; }) }));
+  for (const [k, x] of Object.entries(ogg(c.livelli))) if (Object.hasOwn(ESERCIZI_CAMPO, k)) b.livelli[k] = Math.min(ESERCIZI_CAMPO[k].livelli?.length || 0, num(x, 0, 5) | 0);
+  for (const [k, x] of Object.entries(ogg(c.giorni))) if (dataValida(k) && ['saltato', 'vacanza'].includes(x)) b.giorni[k] = x;
+  b.botta = typeof c.botta === 'string' && dataValida(c.botta) ? c.botta : null; if (dataValida(ogg(c.corso).data || '') && CampoMotore.valido(c.corso)) b.corso = c.corso; return b;
 }
 
 export let dati = vuoto();
@@ -49,7 +63,7 @@ export function salva() { try { localStorage.setItem(CHIAVE, JSON.stringify(dati
 export function sostituisci(nuovi) { dati = nuovi; return salva(); }
 export function cancella() { dati = vuoto(); try { localStorage.removeItem(CHIAVE); localStorage.removeItem(CHIAVE + '-rotto'); } catch { /* niente da cancellare */ } }
 
-export const esporta = () => JSON.stringify({ app: 'novanta', esportato: new Date().toISOString(), dati: { ...dati, corso: null } }, null, 1);
+export const esporta = () => JSON.stringify({ app: 'novanta', esportato: new Date().toISOString(), dati: { ...dati, corso: null, campo: { ...dati.campo, corso: null } } }, null, 1);
 export function leggiBackup(t) {
   let d; try { d = JSON.parse(t); } catch { throw new Error('Il file non è un backup leggibile.'); }
   if (!d || d.app !== 'novanta' || typeof d.dati !== 'object' || !d.dati) throw new Error('Questo file non è un backup di Novanta.');

@@ -24,6 +24,10 @@ Cambia `VERSIONE` in `sw.js`. Chi ha già l'app vede "Aggiornamento pronto". Se 
 | `js/allenamento.js`, `js/spiegazione.js` | schermate con le animazioni |
 | `js/archivio.js` | salvataggio, migrazione, backup |
 | `js/programma.js`, `js/tempo.js` | settimane, date, serie di giorni |
+| `js/campo-dati.js` | esercizi con il pallone, schemi in metri, sedute pronte |
+| `js/campo-motore.js` | limiti del giorno, creazione della seduta, passi, progressi |
+| `js/campo-schema.js`, `js/campo-tecnica.js`, `js/campo-video.js` | campo dall'alto, movimenti con il pallone, copione dei video |
+| `js/campo.js`, `js/campo-gara.js` | schermata Campo e modalità al sole |
 | `js/app.js` | le altre schermate |
 
 ## Clip reali facoltative
@@ -61,7 +65,27 @@ Se esiste `media/<id>.mp4`, l'app la mostra al posto dell'animazione: senza audi
 | Crunch bicicletta | `media/bicicletta.mp4` |
 | Crunch inverso | `media/crunchInverso.mp4` |
 | Rotazione frenata | `media/rotazione.mp4` |
+| Muro e stop | `media/muro-stop.mp4` |
+| Controllo orientato | `media/controllo-orientato.mp4` |
+| Apertura di corpo | `media/apertura-corpo.mp4` |
+| Stop alto | `media/stop-alto.mp4` |
+| Passaggio nella porticina | `media/passaggio-porticina.mp4` |
+| Palleggi | `media/palleggi.mp4` |
+| Slalom stretto | `media/slalom.mp4` |
+| Uno contro uno | `media/uno-contro-uno.mp4` |
+| Rientro dell’ala | `media/rientro-ala.mp4` |
+| Conduzione veloce | `media/conduzione-veloce.mp4` |
+| Accompagna la gamba | `media/accompagna-gamba.mp4` |
+| Tiro a giro | `media/tiro-giro.mp4` |
+| Tiro a incrociare | `media/tiro-incrociare.mp4` |
+| Collo pieno | `media/collo-pieno.mp4` |
+| Tiro al volo | `media/tiro-volo.mp4` |
+| Pallonetto | `media/pallonetto.mp4` |
+| Rigori | `media/rigori.mp4` |
+| Punizioni | `media/punizioni.mp4` |
+| Cross | `media/cross.mp4` |
+| Colpo di testa leggero | `media/colpo-testa.mp4` |
 
 ## Licenze
 
-Font Barlow Condensed, SIL Open Font License: `font/LICENZA-OFL.txt`. Atleta, icona e simboli sono originali.
+Font Barlow Condensed, SIL Open Font License: `font/LICENZA-OFL.txt`. Atleta, pallone, icona e simboli sono originali.

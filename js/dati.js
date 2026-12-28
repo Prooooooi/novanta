@@ -115,5 +115,6 @@ export const PREMI = [
   { id: 'prima', nome: 'Calcio d’inizio', testo: 'Prima seduta completata' }, { id: 'test', nome: 'Punto di partenza', testo: 'Primo test salvato' },
   { id: 'g7', nome: 'Una settimana', testo: '7 giorni di programma seguiti' }, { id: 'g28', nome: 'Metà campo', testo: '28 giorni di programma seguiti' }, { id: 'g56', nome: 'Novantesimo', testo: '56 giorni di programma seguiti' },
   { id: 'riposo', nome: 'Panchina intelligente', testo: 'Hai scelto il riposo quando serviva' }, { id: 'recupero', nome: 'Fiato pieno', testo: 'Una seduta con tutte le pause rispettate' },
+  { id: 'campoMira', nome: 'Mira', testo: 'Campo: almeno 8 su 10 in un esercizio' }, { id: 'campoPiedi', nome: 'Due piedi', testo: 'Campo: almeno 6 su 10 con destro e sinistro nello stesso esercizio' }, { id: 'campoGamba', nome: 'Gamba libera', testo: 'Campo: la gamba ha accompagnato sempre, in due sedute' }, { id: 'campoCostanza', nome: 'Campo fisso', testo: 'Campo in quattro settimane diverse' },
   { id: 'tecnica', nome: 'Occhio alla tecnica', testo: '10 spiegazioni guardate fino in fondo' }, { id: 'maestro', nome: 'Manuale completo', testo: 'Tutte le spiegazioni guardate' }
 ];
