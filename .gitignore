@@ -1,0 +1,4 @@
+*.pdf
+*[Pp]rompt*
+novanta-backup*.json
+node_modules/
